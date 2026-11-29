@@ -60,11 +60,31 @@ h2{font-family:var(--display);font-size:24px;color:var(--gold)}
 html{background:#08302f}
 body{margin:0}
 [hidden]{display:none!important}
+#gate{min-height:100svh;justify-content:center}
+#gate form{display:flex;flex-direction:column;gap:12px}
+#gate label{font-size:18px;font-weight:700}
+#name{font:inherit;font-size:18px;text-align:center;width:100%;padding:13px 16px;border-radius:999px;border:2px solid var(--gold-deep);background:var(--cream);color:var(--ink)}
+#name:focus-visible{outline:3px solid var(--cream);outline-offset:3px}
+#err{color:#ffd0c2;min-height:1.7em}
 </style>
 </head>
 <body>
 
-<main class="wrap" lang="ar" dir="rtl">
+<section class="wrap" id="gate">
+  <header class="hero">
+    <small>صدقة جارية على روح حبيبي</small>
+    <h1>محمد عادل الزفرى</h1>
+    <p>اللهم اغفر له وارحمه</p>
+  </header>
+  <form id="nameForm" novalidate>
+    <label for="name">اكتب اسمك وادخل ادعيله</label>
+    <input id="name" type="text" maxlength="60" autocomplete="name" placeholder="اكتب اسمك">
+    <p id="err" role="alert"></p>
+    <button class="cta" id="enter" type="submit">دخول</button>
+  </form>
+</section>
+
+<main class="wrap" id="app" lang="ar" dir="rtl" hidden>
   <header class="hero">
     <small>صدقة جارية على روح حبيبي</small>
     <h1>محمد عادل الزفرى</h1>
@@ -214,6 +234,52 @@ body{margin:0}
     };
   }
   render();
+})();
+</script>
+<script>
+(function(){
+  var URL_ = "https://docs.google.com/forms/d/e/1FAIpQLSfn8-r8V-U-NNpfnaJRxGaWFtbDZi-v51A7IHKEmVtVToYtTQ/formResponse";
+  var FIELD = "entry.101901440";
+  var DONE = "sadaqa-zafry-name";
+  function $(id){ return document.getElementById(id); }
+  function open_(){ $("gate").hidden=true; $("app").hidden=false; window.scrollTo(0,0); }
+  var PENDING = "sadaqa-zafry-pending";
+  var sending = false;
+  // الدخول فوري، ولو الإرسال فشل بنعيده بعدين
+  function send(v){
+    if(sending) return;
+    sending = true;
+    var body = new URLSearchParams(); body.append(FIELD, v);
+    fetch(URL_,{method:"POST",mode:"no-cors",body:body,keepalive:true}).then(function(){
+      sending = false;
+      try{ localStorage.setItem(DONE,"1"); localStorage.removeItem(PENDING); }catch(e){}
+    },function(){ sending = false; });
+  }
+  function retry(){
+    try{ var v = localStorage.getItem(PENDING); if(v) send(v); }catch(e){}
+  }
+  window.addEventListener("online",retry);
+  try{ if(localStorage.getItem(DONE) || localStorage.getItem(PENDING)){ open_(); retry(); } }catch(e){}
+
+  function check(v){
+    var words = v.split(" ");
+    if(!v) return "اكتب اسمك الأول.";
+    if(!/^[\p{L}\p{M} ]+$/u.test(v)) return "الاسم حروف بس، من غير أرقام أو رموز.";
+    if(words.some(function(w){ return w.replace(/\p{M}/gu,"").length<2; })) return "اكتب كل اسم كامل.";
+    if(/(\p{L})\1\1/u.test(v)) return "اكتب اسمك الحقيقي لو سمحت.";
+    return "";
+  }
+
+  $("nameForm").addEventListener("submit",function(ev){
+    ev.preventDefault();
+    var v = $("name").value.replace(/\p{Cf}/gu,"").trim().replace(/\s+/g," ");
+    var msg = check(v);
+    $("err").textContent = msg;
+    if(msg) return;
+    try{ localStorage.setItem(PENDING, v); }catch(e){}
+    open_();
+    send(v);
+  });
 })();
 </script>
 </body>
