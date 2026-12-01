@@ -91,7 +91,9 @@ body{margin:0}
 #ranks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;max-height:420px;overflow-y:auto}
 #ranks li{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:14px;padding:10px 14px}
 #ranks li span{flex:1;min-width:0;overflow-wrap:anywhere}
-#ranks b{color:var(--gold);font-variant-numeric:tabular-nums}
+#ranks b{font-variant-numeric:tabular-nums}
+#ranks b.rk{flex:none;display:grid;place-items:center;min-width:34px;height:34px;padding:0 4px;border-radius:50%;background:var(--gold);color:var(--ink);font-family:var(--display);font-size:16px;line-height:1}
+#ranks b.tt{flex:none;min-width:44px;padding:4px 10px;border-radius:8px;border:2px solid var(--soft);background:var(--deep);color:var(--cream);font-size:16px;line-height:1.4}
 </style>
 </head>
 <body>
@@ -144,6 +146,7 @@ body{margin:0}
       <input id="who" type="text" maxlength="40" autocomplete="name" placeholder="اكتب اسمك" aria-label="اسمك">
       <button class="cta" type="submit" id="join">اشترك</button>
     </form>
+    <button class="link" id="leave" type="button" hidden>امسح اسمي من التصنيف</button>
     <p class="note" id="boardMsg" role="status">بنحمّل التصنيف...</p>
     <ol id="ranks"></ol>
   </section>
@@ -352,7 +355,7 @@ body{margin:0}
     $("ranks").textContent = "";
     rows.slice(0,100).forEach(function(row,i){
       var li = document.createElement("li"), n = document.createElement("b"), who = document.createElement("span"), t = document.createElement("b");
-      n.textContent = (i+1).toLocaleString("ar-EG");
+      n.className = "rk"; t.className = "tt"; n.textContent = (i+1).toLocaleString("ar-EG");
       who.textContent = row.name;
       t.textContent = row.total.toLocaleString("ar-EG");
       li.append(n,who,t); $("ranks").appendChild(li);
@@ -403,7 +406,7 @@ body{margin:0}
       .then(function(){ setTimeout(function(){ busy = false; push(); }, wait); });
   }
 
-  function joined(){ $("who").value = name; $("join").textContent = name ? "عدّل الاسم" : "اشترك"; }
+  function joined(){ $("leave").hidden = !name; $("who").value = name; $("join").textContent = name ? "عدّل الاسم" : "اشترك"; }
   $("tap").addEventListener("click",function(){
     life++; pending++; write("sadaqa-zafry-life",life); write("sadaqa-zafry-unsent",pending); paint(); push();
   });
@@ -412,6 +415,18 @@ body{margin:0}
     var v = $("who").value.replace(/[^\p{L}\p{M} ]/gu,"").trim().replace(/\s+/g," ").slice(0,40);
     if(v.length<2){ $("boardMsg").textContent = "اكتب اسمك بالحروف."; return; }
     name = v; write("sadaqa-zafry-board-name",v); joined(); paint(); push();
+  });
+  $("leave").addEventListener("click",function(){
+    if(!name) return;
+    busy = true;
+    fetch(DB+"/board/"+id+".json",{method:"DELETE"}).then(function(r){
+      if(!r.ok) throw 0;
+      name = ""; write("sadaqa-zafry-board-name",""); sent = "";
+      if(data.board) delete data.board[id];
+      joined(); paint();
+      $("boardMsg").textContent = "اتمسح اسمك من التصنيف.";
+    }).catch(function(){ $("boardMsg").textContent = "معرفناش نمسح الاسم دلوقتي، جرّب تاني."; })
+      .then(function(){ busy = false; push(); });
   });
   window.addEventListener("online",push);
   // بنقفل الاتصال والصفحة مستخبية علشان حد الأجهزة المتصلة
