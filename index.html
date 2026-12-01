@@ -8,7 +8,7 @@
 <meta property="og:description" content="استغفر وسبّح وادعُ له بالرحمة والمغفرة">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://mohamed-adel-ux.github.io/sadaqa-mohamed/">
-<meta property="og:image" content="https://mohamed-adel-ux.github.io/sadaqa-mohamed/preview.jpg">
+<meta property="og:image" content="https://mohamed-adel-ux.github.io/sadaqa-mohamed/preview.jpg?v=2">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
@@ -82,6 +82,8 @@ body{margin:0}
 .who{display:flex;align-items:center;justify-content:center;gap:14px}
 .who img{width:92px;height:98px;object-fit:cover;border:2px solid var(--gold);border-radius:14px;flex:none}
 .who h1{font-size:clamp(24px,7vw,34px)}
+.all{display:flex;flex-direction:column;align-items:center;border:1px solid var(--gold-deep);border-radius:20px;padding:12px}
+.all b{font-family:var(--display);font-size:34px;color:var(--gold)}
 </style>
 </head>
 <body>
@@ -99,7 +101,7 @@ body{margin:0}
     <p>اللهم اغفر له وارحمه، واجعل قبره روضةً من رياض الجنة</p>
   </header>
 
-  <audio id="quran" controls loop preload="auto" style="width:100%;flex:none" src="quran.mp3"></audio>
+  <audio id="quran" loop preload="auto" src="quran.mp3"></audio>
 
   
   <div class="chips" id="chips" role="group" aria-label="اختر الذكر"></div>
@@ -119,9 +121,13 @@ body{margin:0}
     <div><b id="rounds">0</b><span>دورات مكتملة</span></div>
     <div><b id="total">0</b><span>كل أذكارك</span></div>
   </div>
+  <div id="allBox" class="all" hidden>
+    <span>إجمالي أذكار كل الزوار</span>
+    <b id="all"></b>
+  </div>
   <div>
     <button class="link" id="reset" type="button">تصفير عدّاد هذا الذكر</button>
-    <p class="note">العدّاد محفوظ على جهازك فقط.</p>
+    <p class="note">عدّادك الشخصي محفوظ على جهازك، وأذكارك بتتضاف لإجمالي الزوار.</p>
   </div>
 
   <section class="duas">
@@ -302,6 +308,41 @@ body{margin:0}
   document.addEventListener("visibilitychange",function(){ if(document.hidden) a.pause(); });
   show();
   start();
+})();
+</script>
+<script>
+(function(){
+  var API = "https://abacus.jasoncameron.dev/", ID = "/sadaqa-mohamed-adel-zafry/azkar";
+  var KEY = "sadaqa-zafry-unsent";
+  var box = document.getElementById("allBox"), out = document.getElementById("all");
+  var server = null, busy = false, pending = 0;
+  try{ pending = Number(localStorage.getItem(KEY)) || 0; }catch(e){}
+  function keep(){ try{ localStorage.setItem(KEY, pending); }catch(e){} }
+  function paint(){ if(server!==null){ out.textContent = (server+pending).toLocaleString("ar-EG"); box.hidden = false; } }
+  function got(v){ if(server===null || v>server) server = v; }
+  function load(){
+    if(busy || pending) return;
+    fetch(API+"get"+ID,{cache:"no-store"}).then(function(r){
+      if(r.status===404) return {value:0};
+      if(!r.ok) throw 0;
+      return r.json();
+    }).then(function(d){ got(d.value); paint(); }).catch(function(){});
+  }
+  // الخدمة بتسمح بـ 30 طلب كل 10 ثواني، فبنبعت الأذكار واحد واحد بمهلة
+  function flush(){
+    if(busy || !pending) return;
+    busy = true;
+    var wait = 450;
+    fetch(API+"hit"+ID,{cache:"no-store",keepalive:true}).then(function(r){
+      if(!r.ok) throw 0;
+      return r.json();
+    }).then(function(d){ pending--; keep(); got(d.value); paint(); })
+    .catch(function(){ wait = 15000; })
+    .then(function(){ setTimeout(function(){ busy=false; flush(); }, wait); });
+  }
+  document.getElementById("tap").addEventListener("click",function(){ pending++; keep(); paint(); flush(); });
+  load(); flush();
+  setInterval(function(){ if(!document.hidden) load(); }, 30000);
 })();
 </script>
 </body>
