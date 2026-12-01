@@ -361,7 +361,7 @@ body{margin:0}
   }
   document.getElementById("tap").addEventListener("click",function(){ pending++; keep(); paint(); flush(); });
   load(); flush();
-  setInterval(function(){ if(!document.hidden) load(); }, 30000);
+  setInterval(function(){ if(!document.hidden) load(); }, 5000);
 })();
 </script>
 <script>
@@ -380,9 +380,24 @@ body{margin:0}
     try{ var c = JSON.parse(read("sadaqa-zafry-v2")).counts; for(var k in c) life += c[k]; }catch(e){}
   }
   life = Number(life) || 0; write("sadaqa-zafry-life",life);
-  var sent = "", sending = false, timer = null;
+  var sent = "", sending = false, timer = null, last = null, loading = null;
+  var sentName = name;
   function load(){
-    return fetch(API).then(function(r){ return r.json(); }).then(function(rows){
+    if(loading) return loading;
+    loading = fetch(API).then(function(r){ return r.json(); }).then(function(rows){
+      last = rows; paint();
+    }).catch(function(){ $("boardMsg").textContent = "التصنيف مش متاح دلوقتي."; })
+    .then(function(){ loading = null; });
+    return loading;
+  }
+  // رقمك بيتغيّر قدامك فورًا من غير ما نستنى السيرفر
+  function paint(){
+      if(!last) return;
+      var rows = last.map(function(r){ return {name:r.name,total:Number(r.total)}; });
+      if(name && sentName){
+        var mine = rows.filter(function(r){ return r.name===sentName && r.total<=life; }).sort(function(a,b){ return b.total-a.total; })[0];
+        if(mine){ mine.total = life; mine.name = name; rows.sort(function(a,b){ return b.total-a.total; }); }
+      }
       $("ranks").textContent = "";
       rows.forEach(function(row,i){
         var li = document.createElement("li"), n = document.createElement("b"), who = document.createElement("span"), t = document.createElement("b");
@@ -392,7 +407,6 @@ body{margin:0}
         li.append(n,who,t); $("ranks").appendChild(li);
       });
       $("boardMsg").textContent = rows.length ? "" : "لسه مفيش حد في التصنيف، ابدأ إنت.";
-    }).catch(function(){ $("boardMsg").textContent = "التصنيف مش متاح دلوقتي."; });
   }
   function send(){
     var now = name+"|"+life;
@@ -400,14 +414,14 @@ body{margin:0}
     sending = true;
     fetch(API,{method:"POST",body:new URLSearchParams({id:id,name:name,total:life}),keepalive:true})
       .then(function(r){ return r.json(); })
-      .then(function(d){ if(!d.ok) throw 0; sent = now; return load(); })
+      .then(function(d){ if(!d.ok) throw 0; sent = now; sentName = now.split("|")[0]; load(); })
       .catch(function(){ $("boardMsg").textContent = "التسجيل ما وصلش، هنحاول تاني."; })
-      .then(function(){ sending = false; });
+      .then(function(){ sending = false; if(name+"|"+life!==now) later(); });
   }
-  // بنبعت بعد ما الزائر يهدى شوية، مش مع كل ضغطة
-  function later(){ clearTimeout(timer); timer = setTimeout(send,3000); }
+  // بنبعت كل ثانية ونص تقريبًا أثناء التسبيح
+  function later(){ if(!timer) timer = setTimeout(function(){ timer=null; send(); },1500); }
   function joined(){ $("who").value = name; $("join").textContent = name ? "عدّل الاسم" : "اشترك"; }
-  $("tap").addEventListener("click",function(){ life++; write("sadaqa-zafry-life",life); later(); });
+  $("tap").addEventListener("click",function(){ life++; write("sadaqa-zafry-life",life); paint(); later(); });
   $("joinForm").addEventListener("submit",function(ev){
     ev.preventDefault();
     var v = $("who").value.replace(/[^\p{L}\p{M} ]/gu,"").trim().replace(/\s+/g," ");
@@ -418,7 +432,10 @@ body{margin:0}
   });
   document.addEventListener("visibilitychange",function(){ if(document.hidden) send(); });
   joined(); load().then(send);
-  setInterval(function(){ if(!document.hidden){ send(); load(); } }, 30000);
+  // التحديث السريع والتصنيف ظاهر على الشاشة بس، علشان حدود Google
+  var seen = false, ticks = 0;
+  if(window.IntersectionObserver) new IntersectionObserver(function(en){ seen = en[0].isIntersecting; if(seen) load(); }).observe(document.querySelector(".board"));
+  setInterval(function(){ if(document.hidden) return; send(); ticks++; if(seen || ticks%6===0) load(); }, 5000);
 })();
 </script>
 </body>
