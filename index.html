@@ -308,7 +308,7 @@ body{margin:0}
   var off = false, missing = false;
   function label(){ b.textContent = a.paused ? "▶ تشغيل القرآن" : "❚❚ إيقاف القرآن"; }
   function show(){ if(!missing){ b.hidden=false; label(); } }
-  // المتصفحات بتمنع الصوت قبل أول لمسة، فبنحاول عند الفتح ومع أول ضغطة
+  // القرآن بيشتغل بس لما الزائر يضغط الزرار
   function start(){
     if(off || missing || !a.paused) return;
     var r = a.play(); if(r && r.catch) r.catch(function(){});
@@ -320,12 +320,8 @@ body{margin:0}
   b.addEventListener("click",function(){
     if(a.paused){ off=false; start(); } else { off=true; a.pause(); }
   });
-  ["click","touchend","keydown"].forEach(function(t){
-    document.addEventListener(t,function(e){ if(!b.contains(e.target)) start(); });
-  });
   document.addEventListener("visibilitychange",function(){ if(document.hidden) a.pause(); });
   show();
-  start();
 })();
 </script>
 <script>
