@@ -330,42 +330,7 @@ body{margin:0}
 </script>
 <script>
 (function(){
-  var API = "https://abacus.jasoncameron.dev/", ID = "/sadaqa-mohamed-adel-zafry/azkar";
-  var KEY = "sadaqa-zafry-unsent";
-  var box = document.getElementById("allBox"), out = document.getElementById("all");
-  var server = null, busy = false, pending = 0;
-  try{ pending = Number(localStorage.getItem(KEY)) || 0; }catch(e){}
-  function keep(){ try{ localStorage.setItem(KEY, pending); }catch(e){} }
-  function paint(){ if(server!==null){ out.textContent = (server+pending).toLocaleString("ar-EG"); box.hidden = false; } }
-  function got(v){ if(server===null || v>server) server = v; }
-  function load(){
-    if(busy || pending) return;
-    fetch(API+"get"+ID,{cache:"no-store"}).then(function(r){
-      if(r.status===404) return {value:0};
-      if(!r.ok) throw 0;
-      return r.json();
-    }).then(function(d){ got(d.value); paint(); }).catch(function(){});
-  }
-  // الخدمة بتسمح بـ 30 طلب كل 10 ثواني، فبنبعت الأذكار واحد واحد بمهلة
-  function flush(){
-    if(busy || !pending) return;
-    busy = true;
-    var wait = 450;
-    fetch(API+"hit"+ID,{cache:"no-store",keepalive:true}).then(function(r){
-      if(!r.ok) throw 0;
-      return r.json();
-    }).then(function(d){ pending--; keep(); got(d.value); paint(); })
-    .catch(function(){ wait = 15000; })
-    .then(function(){ setTimeout(function(){ busy=false; flush(); }, wait); });
-  }
-  document.getElementById("tap").addEventListener("click",function(){ pending++; keep(); paint(); flush(); });
-  load(); flush();
-  setInterval(function(){ if(!document.hidden) load(); }, 5000);
-})();
-</script>
-<script>
-(function(){
-  var API = "https://script.google.com/macros/s/AKfycbxU1aIVmupQmsj7ieEt1ZRKdURgqOQijVvYVnuQsoxjpTtRqPDlFuBs4Aix1gKLFsC90Q/exec";
+  var DB = "https://sadaqa-807bc-default-rtdb.europe-west1.firebasedatabase.app/live";
   function $(id){ return document.getElementById(id); }
   function read(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
   function write(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
@@ -379,62 +344,83 @@ body{margin:0}
     try{ var c = JSON.parse(read("sadaqa-zafry-v2")).counts; for(var k in c) life += c[k]; }catch(e){}
   }
   life = Number(life) || 0; write("sadaqa-zafry-life",life);
-  var sent = "", sending = false, timer = null, last = null, loading = null;
-  var sentName = name;
-  function load(){
-    if(loading) return loading;
-    loading = fetch(API).then(function(r){ return r.json(); }).then(function(rows){
-      last = rows; paint();
-    }).catch(function(){ $("boardMsg").textContent = "التصنيف مش متاح دلوقتي."; })
-    .then(function(){ loading = null; });
-    return loading;
-  }
-  // رقمك بيتغيّر قدامك فورًا من غير ما نستنى السيرفر
+  var pending = Number(read("sadaqa-zafry-unsent")) || 0;
+  var data = {board:{}, total:0}, ready = false, es = null;
+
   function paint(){
-      if(!last) return;
-      var rows = last.map(function(r){ return {name:r.name,total:Number(r.total)}; });
-      if(name && sentName){
-        var mine = rows.filter(function(r){ return r.name===sentName && r.total<=life; }).sort(function(a,b){ return b.total-a.total; })[0];
-        if(mine){ mine.total = life; mine.name = name; rows.sort(function(a,b){ return b.total-a.total; }); }
-      }
-      $("ranks").textContent = "";
-      rows.forEach(function(row,i){
-        var li = document.createElement("li"), n = document.createElement("b"), who = document.createElement("span"), t = document.createElement("b");
-        n.textContent = (i+1).toLocaleString("ar-EG");
-        who.textContent = row.name;
-        t.textContent = Number(row.total).toLocaleString("ar-EG");
-        li.append(n,who,t); $("ranks").appendChild(li);
-      });
-      $("boardMsg").textContent = rows.length ? "" : "لسه مفيش حد في التصنيف، ابدأ إنت.";
+    var board = data.board || {};
+    var rows = Object.keys(board).map(function(k){ return {id:k, name:String(board[k].name||""), total:Number(board[k].total)||0}; });
+    // رقمك بيتغيّر قدامك فورًا
+    rows.forEach(function(r){ if(r.id===id && name){ r.name = name; r.total = Math.max(r.total,life); } });
+    rows.sort(function(a,b){ return b.total-a.total; });
+    $("ranks").textContent = "";
+    rows.slice(0,100).forEach(function(row,i){
+      var li = document.createElement("li"), n = document.createElement("b"), who = document.createElement("span"), t = document.createElement("b");
+      n.textContent = (i+1).toLocaleString("ar-EG");
+      who.textContent = row.name;
+      t.textContent = row.total.toLocaleString("ar-EG");
+      li.append(n,who,t); $("ranks").appendChild(li);
+    });
+    if(ready){
+      $("boardMsg").textContent = rows.length ? "" : "لسه مفيش حد هنا، ابدأ إنت.";
+      $("all").textContent = ((Number(data.total)||0)+pending).toLocaleString("ar-EG");
+      $("allBox").hidden = false;
+    }
   }
-  function send(){
-    var now = name+"|"+life;
-    if(!name || sending || now===sent) return;
-    sending = true;
-    fetch(API,{method:"POST",body:new URLSearchParams({id:id,name:name,total:life}),keepalive:true})
-      .then(function(r){ return r.json(); })
-      .then(function(d){ if(!d.ok) throw 0; sent = now; sentName = now.split("|")[0]; load(); })
-      .catch(function(){ $("boardMsg").textContent = "التسجيل ما وصلش، هنحاول تاني."; })
-      .then(function(){ sending = false; if(name+"|"+life!==now) later(); });
+
+  // Firebase بيبعت كل تغيير لوحده على اتصال مفتوح
+  function apply(ev, merge){
+    var m = JSON.parse(ev.data), parts = m.path.split("/").filter(Boolean);
+    function set(path, v){
+      if(!path.length){ data = v || {}; return; }
+      var o = data;
+      for(var i=0;i<path.length-1;i++){ if(!o[path[i]] || typeof o[path[i]]!=="object") o[path[i]] = {}; o = o[path[i]]; }
+      if(v===null) delete o[path[path.length-1]]; else o[path[path.length-1]] = v;
+    }
+    if(merge) Object.keys(m.data||{}).forEach(function(k){ set(parts.concat(k.split("/")), m.data[k]); });
+    else set(parts, m.data);
+    ready = true; paint(); push();
   }
-  // بنبعت كل ثانية ونص تقريبًا أثناء التسبيح
-  function later(){ if(!timer) timer = setTimeout(function(){ timer=null; send(); },1500); }
+  function open_(){
+    if(es) return;
+    es = new EventSource(DB+".json");
+    es.addEventListener("put",function(e){ apply(e,false); });
+    es.addEventListener("patch",function(e){ apply(e,true); });
+    es.onerror = function(){ if(!ready) $("boardMsg").textContent = "التصنيف مش متاح دلوقتي."; };
+  }
+  function close_(){ if(es){ es.close(); es = null; } }
+
+  function put(path, body){
+    return fetch(DB+path+".json",{method:"PUT",body:JSON.stringify(body),keepalive:true})
+      .then(function(r){ if(!r.ok) throw 0; });
+  }
+  var busy = false, sent = "";
+  function push(){
+    if(busy) return;
+    var jobs = [], now = name+"|"+life, n = Math.min(pending,500);
+    if(name && life<=10000000 && now!==sent) jobs.push(put("/board/"+id,{name:name,total:life}).then(function(){ sent = now; }));
+    if(n>0) jobs.push(put("/total",{".sv":{increment:n}}).then(function(){ pending -= n; write("sadaqa-zafry-unsent",pending); }));
+    if(!jobs.length) return;
+    busy = true;
+    var wait = 300;
+    Promise.all(jobs.map(function(j){ return j.catch(function(){ wait = 5000; }); }))
+      .then(function(){ setTimeout(function(){ busy = false; push(); }, wait); });
+  }
+
   function joined(){ $("who").value = name; $("join").textContent = name ? "عدّل الاسم" : "اشترك"; }
-  $("tap").addEventListener("click",function(){ life++; write("sadaqa-zafry-life",life); paint(); later(); });
+  $("tap").addEventListener("click",function(){
+    life++; pending++; write("sadaqa-zafry-life",life); write("sadaqa-zafry-unsent",pending); paint(); push();
+  });
   $("joinForm").addEventListener("submit",function(ev){
     ev.preventDefault();
-    var v = $("who").value.replace(/[^\p{L}\p{M} ]/gu,"").trim().replace(/\s+/g," ");
+    var v = $("who").value.replace(/[^\p{L}\p{M} ]/gu,"").trim().replace(/\s+/g," ").slice(0,40);
     if(v.length<2){ $("boardMsg").textContent = "اكتب اسمك بالحروف."; return; }
-    name = v; write("sadaqa-zafry-board-name",v); joined();
-    $("boardMsg").textContent = "بنسجّلك...";
-    send();
+    name = v; write("sadaqa-zafry-board-name",v); joined(); paint(); push();
   });
-  document.addEventListener("visibilitychange",function(){ if(document.hidden) send(); });
-  joined(); load().then(send);
-  // التحديث السريع والتصنيف ظاهر على الشاشة بس، علشان حدود Google
-  var seen = false, ticks = 0;
-  if(window.IntersectionObserver) new IntersectionObserver(function(en){ seen = en[0].isIntersecting; if(seen) load(); }).observe(document.querySelector(".board"));
-  setInterval(function(){ if(document.hidden) return; send(); ticks++; if(seen || ticks%6===0) load(); }, 5000);
+  window.addEventListener("online",push);
+  // بنقفل الاتصال والصفحة مستخبية علشان حد الأجهزة المتصلة
+  document.addEventListener("visibilitychange",function(){ if(document.hidden){ push(); close_(); } else { open_(); push(); } });
+  joined(); open_(); push();
 })();
 </script>
 </body>
