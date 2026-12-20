@@ -85,8 +85,9 @@ body{margin:0}
 .all{display:flex;flex-direction:column;align-items:center;border:1px solid var(--gold-deep);border-radius:20px;padding:12px}
 .all b{font-family:var(--display);font-size:34px;color:var(--gold)}
 .board{display:flex;flex-direction:column;gap:10px}
-#joinForm{display:flex;gap:8px}
-#who{flex:1;min-width:0;font:inherit;text-align:center;padding:11px 14px;border-radius:999px;border:2px solid var(--gold-deep);background:var(--cream);color:var(--ink)}
+#joinForm{display:flex;gap:8px;flex-wrap:wrap}
+#who,#pin{flex:1 1 100%;min-width:0;font:inherit;text-align:center;padding:11px 14px;border-radius:999px;border:2px solid var(--gold-deep);background:var(--cream);color:var(--ink)}
+#pin{flex:1 1 0;letter-spacing:.3em;direction:ltr}
 #joinForm .cta{padding:10px 22px}
 #ranks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;max-height:420px;overflow-y:auto}
 #ranks li{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:14px;padding:10px 14px}
@@ -144,10 +145,12 @@ body{margin:0}
     <h2>رفقاء الأجر</h2>
     <form id="joinForm" novalidate>
       <input id="who" type="text" maxlength="40" autocomplete="name" placeholder="اكتب اسمك" aria-label="اسمك">
+      <input id="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="رمز ٤ أرقام" aria-label="رمز الاسترجاع">
       <button class="cta" type="submit" id="join">اشترك</button>
     </form>
     <button class="link" id="link" type="button" hidden>اربط جهازك التاني بنفس الاسم</button>
     <button class="link" id="leave" type="button" hidden>امسح اسمي من التصنيف</button>
+    <p class="note">الرمز بيحمي اسمك، ولو بياناتك اتمسحت اكتب اسمك مع نفس الرمز وهيرجعلك رقمك.</p>
     <p class="note" id="boardMsg" role="status">بنحمّل التصنيف...</p>
     <ol id="ranks"></ol>
   </section>
@@ -347,6 +350,19 @@ body{margin:0}
     h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);
     return "n"+(4294967296*(2097151&h2)+(h1>>>0)).toString(36);
   }
+  function pinOf(key,pin){
+    var str = key+":"+pin;
+    function fb(){ return "x"+nameKey(str); }
+    try{
+      if(window.crypto && crypto.subtle && window.TextEncoder){
+        return crypto.subtle.digest("SHA-256",new TextEncoder().encode("sadaqa:"+str)).then(function(b){
+          return Array.prototype.map.call(new Uint8Array(b),function(x){ return ("0"+x.toString(16)).slice(-2); }).join("").slice(0,40);
+        }).catch(function(){ return fb(); });
+      }
+    }catch(e){}
+    return Promise.resolve(fb());
+  }
+  var pinHash = read("sadaqa-zafry-b2-pin") || "";
   var migrated = false;
   var adopt = false;
   try{
@@ -393,6 +409,7 @@ body{margin:0}
     else set(parts, m.data);
     // لو رقمك على السيرفر أعلى من اللي عند جهازك، بنكمّل منه (وإلا القواعد بترفض التحديث)
     var mine = data.board && data.board[id];
+    if(mine && mine.pin && !pinHash){ pinHash = String(mine.pin); write("sadaqa-zafry-b2-pin",pinHash); }
     if(adopt && mine && mine.name){ adopt = false; name = String(mine.name); write("sadaqa-zafry-b2-name",name); life = Math.max(life,Number(mine.total)||0); write("sadaqa-zafry-b2-life",life); sent = ""; joined(); }
     if(name && mine && Number(mine.total) > life){ life = Number(mine.total); write("sadaqa-zafry-b2-life",life); }
     if(name && !migrated){
@@ -424,7 +441,7 @@ body{margin:0}
   function push(){
     if(busy) return;
     var jobs = [], now = name+"|"+life, n = Math.min(pending,500);
-    if(name && life<=10000000 && now!==sent) jobs.push(put("/board/"+id,{name:name,total:life}).then(function(){ sent = now; }));
+    if(name && life<=10000000 && now!==sent) jobs.push(put("/board/"+id,pinHash?{name:name,total:life,pin:pinHash}:{name:name,total:life}).then(function(){ sent = now; }));
     if(n>0) jobs.push(put("/total",{".sv":{increment:n}}).then(function(){ pending -= n; write("sadaqa-zafry-unsent",pending); }));
     if(!jobs.length) return;
     busy = true;
@@ -440,19 +457,42 @@ body{margin:0}
   $("joinForm").addEventListener("submit",function(ev){
     ev.preventDefault();
     var v = $("who").value.replace(/[^\p{L}\p{M} ]/gu,"").trim().replace(/\s+/g," ").slice(0,40), m = $("boardMsg");
+    var p = $("pin").value.replace(/[^0-9]/g,"");
     if(v.length<2){ m.textContent = "اكتب اسمك بالحروف."; return; }
+    if(p && p.length!==4){ m.textContent = "الرمز لازم يكون ٤ أرقام."; return; }
     var key = nameKey(v);
     $("join").disabled = true; busy = true;
-    // بنسأل السيرفر مباشرة لو الاسم ده واخده حد
     fetch(DB+"/board/"+key+".json").then(function(r){ if(!r.ok) throw 0; return r.json(); }).then(function(cur){
-      if(cur && key!==id){ m.textContent = "هذا الاسم غير متوفر، اكتب اسمًا آخر."; return; }
-      function finish(){
-        id = key; write("sadaqa-zafry-b2-id",id);
-        name = v; write("sadaqa-zafry-b2-name",v); sent = "";
-        joined(); paint(); m.textContent = "";
+      function finish(newPin, newLife, msg){
+        var old = id, hadRow = !!name && key!==old;
+        function done(){
+          id = key; write("sadaqa-zafry-b2-id",id);
+          name = v; write("sadaqa-zafry-b2-name",v);
+          if(newPin!==undefined){ pinHash = newPin; write("sadaqa-zafry-b2-pin",pinHash); }
+          if(newLife!==undefined){ life = Math.max(life,newLife); write("sadaqa-zafry-b2-life",life); }
+          sent = ""; $("pin").value = ""; joined(); paint(); m.textContent = msg || "";
+        }
+        if(hadRow) return fetch(DB+"/board/"+old+".json",{method:"DELETE"}).catch(function(){}).then(done);
+        done();
       }
-      if(name && key!==id) return fetch(DB+"/board/"+id+".json",{method:"DELETE"}).catch(function(){}).then(finish);
-      finish();
+      if(!cur){
+        // اسم جديد: لازم رمز
+        if(p.length!==4){ m.textContent = "اختار رمز من ٤ أرقام علشان تقدر ترجّع اسمك لو بياناتك اتمسحت."; return; }
+        return pinOf(key,p).then(function(h){ finish(h); });
+      }
+      if(key===id){
+        // ده اسمي أنا، ممكن أحدّث الرمز
+        if(p.length===4) return pinOf(key,p).then(function(h){ finish(h); });
+        return finish();
+      }
+      // الاسم واخده حد: لو الرمز صح يبقى صاحبه رجع
+      if(cur.pin && p.length===4){
+        return pinOf(key,p).then(function(h){
+          if(h===cur.pin){ finish(h, Number(cur.total)||0, "رجعنالك اسمك ورقمك."); }
+          else m.textContent = "الرمز غلط، أو الاسم ده غير متوفر.";
+        });
+      }
+      m.textContent = cur.pin ? "هذا الاسم غير متوفر. لو ده اسمك اكتب رمزك، ولو لأ اختار اسم تاني." : "هذا الاسم غير متوفر، اكتب اسمًا آخر.";
     }).catch(function(){ m.textContent = "مش قادرين نتأكد من الاسم دلوقتي، جرّب تاني."; })
       .then(function(){ $("join").disabled = false; busy = false; push(); });
   });
@@ -468,7 +508,7 @@ body{margin:0}
     busy = true;
     fetch(DB+"/board/"+id+".json",{method:"DELETE"}).then(function(r){
       if(!r.ok) throw 0;
-      name = ""; write("sadaqa-zafry-b2-name",""); sent = "";
+      name = ""; write("sadaqa-zafry-b2-name",""); pinHash = ""; write("sadaqa-zafry-b2-pin",""); sent = "";
       if(data.board) delete data.board[id];
       joined(); paint();
       $("boardMsg").textContent = "اتمسح اسمك من التصنيف.";
