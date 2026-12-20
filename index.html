@@ -378,6 +378,9 @@ body{margin:0}
     }
     if(merge) Object.keys(m.data||{}).forEach(function(k){ set(parts.concat(k.split("/")), m.data[k]); });
     else set(parts, m.data);
+    // لو رقمك على السيرفر أعلى من اللي عند جهازك، بنكمّل منه (وإلا القواعد بترفض التحديث)
+    var mine = data.board && data.board[id];
+    if(name && mine && Number(mine.total) > life){ life = Number(mine.total); write("sadaqa-zafry-life",life); }
     ready = true; paint(); push();
   }
   function open_(){
@@ -414,7 +417,16 @@ body{margin:0}
     ev.preventDefault();
     var v = $("who").value.replace(/[^\p{L}\p{M} ]/gu,"").trim().replace(/\s+/g," ").slice(0,40);
     if(v.length<2){ $("boardMsg").textContent = "اكتب اسمك بالحروف."; return; }
-    name = v; write("sadaqa-zafry-board-name",v); joined(); paint(); push();
+    // لو الاسم مسجّل قبل كده (مثلًا المتصفح نسي بياناتك) بنرجّعلك رقمك القديم
+    var bd = data.board || {}, key = v.toLowerCase();
+    for(var k in bd){
+      if(k!==id && String(bd[k].name||"").toLowerCase()===key){
+        id = k; write("sadaqa-zafry-board-id",id);
+        life = Math.max(life, Number(bd[k].total)||0); write("sadaqa-zafry-life",life);
+        break;
+      }
+    }
+    name = v; write("sadaqa-zafry-board-name",v); sent = ""; joined(); paint(); push();
   });
   $("leave").addEventListener("click",function(){
     if(!name) return;
