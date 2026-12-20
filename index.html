@@ -338,6 +338,16 @@ body{margin:0}
   var id = read("sadaqa-zafry-b2-id");
   if(!id){ id = Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,12); write("sadaqa-zafry-b2-id",id); }
   // فتح لينك الربط من جهاز تاني: بناخد نفس الاسم والرقم
+  // مفتاح الاسم: نفس الاسم (بغض النظر عن الحروف الكبيرة/الصغيرة والتشكيل والمسافات) دايمًا نفس المفتاح
+  function nameKey(s){
+    s = s.toLowerCase().replace(/[\p{M}\u0640\s]/gu,"").replace(/[أإآ]/g,"ا").replace(/ى/g,"ي");
+    var h1=0xdeadbeef, h2=0x41c6ce57;
+    for(var i=0;i<s.length;i++){ var c=s.charCodeAt(i); h1=Math.imul(h1^c,2654435761); h2=Math.imul(h2^c,1597334677); }
+    h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);
+    h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);
+    return "n"+(4294967296*(2097151&h2)+(h1>>>0)).toString(36);
+  }
+  var migrated = false;
   var adopt = false;
   try{
     var hm = /^#me=([a-z0-9-]{5,40})$/.exec(location.hash);
@@ -385,6 +395,16 @@ body{margin:0}
     var mine = data.board && data.board[id];
     if(adopt && mine && mine.name){ adopt = false; name = String(mine.name); write("sadaqa-zafry-b2-name",name); life = Math.max(life,Number(mine.total)||0); write("sadaqa-zafry-b2-life",life); sent = ""; joined(); }
     if(name && mine && Number(mine.total) > life){ life = Number(mine.total); write("sadaqa-zafry-b2-life",life); }
+    if(name && !migrated){
+      migrated = true;
+      var nk = nameKey(name);
+      if(nk!==id && !(data.board && data.board[nk])){
+        var oldId = id; busy = true;
+        fetch(DB+"/board/"+oldId+".json",{method:"DELETE"}).catch(function(){}).then(function(){
+          id = nk; write("sadaqa-zafry-b2-id",id); sent = ""; busy = false; push();
+        });
+      }
+    }
     ready = true; paint(); push();
   }
   function open_(){
@@ -419,17 +439,22 @@ body{margin:0}
   });
   $("joinForm").addEventListener("submit",function(ev){
     ev.preventDefault();
-    var v = $("who").value.replace(/[^\p{L}\p{M} ]/gu,"").trim().replace(/\s+/g," ").slice(0,40);
-    if(v.length<2){ $("boardMsg").textContent = "اكتب اسمك بالحروف."; return; }
-    // الاسم لازم يكون مش مستخدم عند حد تاني
-    var bd = data.board || {}, key = v.toLowerCase();
-    for(var k in bd){
-      if(k!==id && String(bd[k].name||"").toLowerCase()===key){
-        $("boardMsg").textContent = "الاسم ده مستخدم، اكتب اسم تاني (مثلًا زوّد اسم أبوك).";
-        return;
+    var v = $("who").value.replace(/[^\p{L}\p{M} ]/gu,"").trim().replace(/\s+/g," ").slice(0,40), m = $("boardMsg");
+    if(v.length<2){ m.textContent = "اكتب اسمك بالحروف."; return; }
+    var key = nameKey(v);
+    $("join").disabled = true; busy = true;
+    // بنسأل السيرفر مباشرة لو الاسم ده واخده حد
+    fetch(DB+"/board/"+key+".json").then(function(r){ if(!r.ok) throw 0; return r.json(); }).then(function(cur){
+      if(cur && key!==id){ m.textContent = "هذا الاسم غير متوفر، اكتب اسمًا آخر."; return; }
+      function finish(){
+        id = key; write("sadaqa-zafry-b2-id",id);
+        name = v; write("sadaqa-zafry-b2-name",v); sent = "";
+        joined(); paint(); m.textContent = "";
       }
-    }
-    name = v; write("sadaqa-zafry-b2-name",v); sent = ""; joined(); paint(); push();
+      if(name && key!==id) return fetch(DB+"/board/"+id+".json",{method:"DELETE"}).catch(function(){}).then(finish);
+      finish();
+    }).catch(function(){ m.textContent = "مش قادرين نتأكد من الاسم دلوقتي، جرّب تاني."; })
+      .then(function(){ $("join").disabled = false; busy = false; push(); });
   });
   $("link").addEventListener("click",function(){
     var u = location.origin+location.pathname+"#me="+id, m = $("boardMsg");
