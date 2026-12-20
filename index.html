@@ -146,6 +146,7 @@ body{margin:0}
       <input id="who" type="text" maxlength="40" autocomplete="name" placeholder="اكتب اسمك" aria-label="اسمك">
       <button class="cta" type="submit" id="join">اشترك</button>
     </form>
+    <button class="link" id="link" type="button" hidden>اربط جهازك التاني بنفس الاسم</button>
     <button class="link" id="leave" type="button" hidden>امسح اسمي من التصنيف</button>
     <p class="note" id="boardMsg" role="status">بنحمّل التصنيف...</p>
     <ol id="ranks"></ol>
@@ -336,6 +337,12 @@ body{margin:0}
   var name = read("sadaqa-zafry-board-name") || "";
   var id = read("sadaqa-zafry-board-id");
   if(!id){ id = Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,12); write("sadaqa-zafry-board-id",id); }
+  // فتح لينك الربط من جهاز تاني: بناخد نفس الاسم والرقم
+  var adopt = false;
+  try{
+    var hm = /^#me=([a-z0-9-]{5,40})$/.exec(location.hash);
+    if(hm){ id = hm[1]; write("sadaqa-zafry-board-id",id); name = ""; write("sadaqa-zafry-board-name",""); adopt = true; history.replaceState(null,"",location.pathname+location.search); }
+  }catch(e){}
   // إجمالي الزائر: مش بيقل مع تصفير العدّاد
   var life = read("sadaqa-zafry-life");
   if(life===null){
@@ -380,6 +387,7 @@ body{margin:0}
     else set(parts, m.data);
     // لو رقمك على السيرفر أعلى من اللي عند جهازك، بنكمّل منه (وإلا القواعد بترفض التحديث)
     var mine = data.board && data.board[id];
+    if(adopt && mine && mine.name){ adopt = false; name = String(mine.name); write("sadaqa-zafry-board-name",name); life = Math.max(life,Number(mine.total)||0); write("sadaqa-zafry-life",life); sent = ""; joined(); }
     if(name && mine && Number(mine.total) > life){ life = Number(mine.total); write("sadaqa-zafry-life",life); }
     ready = true; paint(); push();
   }
@@ -409,7 +417,7 @@ body{margin:0}
       .then(function(){ setTimeout(function(){ busy = false; push(); }, wait); });
   }
 
-  function joined(){ $("leave").hidden = !name; $("who").value = name; $("join").textContent = name ? "عدّل الاسم" : "اشترك"; }
+  function joined(){ $("leave").hidden = !name; $("link").hidden = !name; $("who").value = name; $("join").textContent = name ? "عدّل الاسم" : "اشترك"; }
   $("tap").addEventListener("click",function(){
     life++; pending++; write("sadaqa-zafry-life",life); write("sadaqa-zafry-unsent",pending); paint(); push();
   });
@@ -417,16 +425,22 @@ body{margin:0}
     ev.preventDefault();
     var v = $("who").value.replace(/[^\p{L}\p{M} ]/gu,"").trim().replace(/\s+/g," ").slice(0,40);
     if(v.length<2){ $("boardMsg").textContent = "اكتب اسمك بالحروف."; return; }
-    // لو الاسم مسجّل قبل كده (مثلًا المتصفح نسي بياناتك) بنرجّعلك رقمك القديم
+    // الاسم لازم يكون مش مستخدم عند حد تاني
     var bd = data.board || {}, key = v.toLowerCase();
     for(var k in bd){
       if(k!==id && String(bd[k].name||"").toLowerCase()===key){
-        id = k; write("sadaqa-zafry-board-id",id);
-        life = Math.max(life, Number(bd[k].total)||0); write("sadaqa-zafry-life",life);
-        break;
+        $("boardMsg").textContent = "الاسم ده مستخدم، اكتب اسم تاني (مثلًا زوّد اسم أبوك).";
+        return;
       }
     }
     name = v; write("sadaqa-zafry-board-name",v); sent = ""; joined(); paint(); push();
+  });
+  $("link").addEventListener("click",function(){
+    var u = location.origin+location.pathname+"#me="+id, m = $("boardMsg");
+    function fallback(){ m.textContent = "انسخ اللينك ده وافتحه على جهازك التاني: "+u; }
+    if(navigator.share){ navigator.share({url:u}).catch(function(){}); }
+    else if(navigator.clipboard){ navigator.clipboard.writeText(u).then(function(){ m.textContent = "اتنسخ اللينك، ابعته لجهازك التاني وافتحه هناك."; }).catch(fallback); }
+    else fallback();
   });
   $("leave").addEventListener("click",function(){
     if(!name) return;
