@@ -95,6 +95,26 @@ body{margin:0}
 #ranks b{font-variant-numeric:tabular-nums}
 #ranks b.rk{flex:none;display:grid;place-items:center;min-width:34px;height:34px;padding:0 4px;border-radius:50%;background:var(--gold);color:var(--ink);font-family:var(--display);font-size:16px;line-height:1}
 #ranks b.tt{flex:none;min-width:44px;padding:4px 10px;border-radius:8px;border:2px solid var(--soft);background:var(--deep);color:var(--cream);font-size:16px;line-height:1.4}
+
+/* ===== الثيم الشتوي ===== */
+:root{--night:#0a1a2f;--deep:#10304d;--panel:#17476b;--line:#3d6f96;--cream:#f1f8ff;--soft:#b7d4ec;--gold:#d6ecff;--gold-deep:#7db4de;--ink:#0f2438}
+html{background:#0a1a2f}
+body{background:radial-gradient(120% 60% at 50% 0%,#215f8c,var(--night) 70%) var(--night)}
+.wrap{z-index:1}
+.hero{border-color:#8fc3ea;box-shadow:0 0 34px rgba(150,205,255,.16) inset,0 0 26px rgba(150,205,255,.12)}
+.hero h1,h2,#hello,.ayah,.stats b,.all b{color:#e8f5ff;text-shadow:0 0 18px rgba(160,210,255,.35)}
+#tap{background:radial-gradient(circle at 50% 35%,#2d7cae,var(--deep) 72%);border-color:#9fd0f2;box-shadow:0 0 30px rgba(140,200,255,.28)}
+.bead.on{fill:#eaf6ff;stroke:#fff;filter:drop-shadow(0 0 4px rgba(190,225,255,.9))}
+.dua{background:#eef6ff}
+.dua cite{color:#3d6a94}
+#sound{border-color:#9fd0f2}
+#err{color:#ffd0d0}
+body::before,body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;background-repeat:repeat}
+body::before{background-image:radial-gradient(2px 2px at 20px 30px,#fff,transparent),radial-gradient(2px 2px at 70px 120px,#fff,transparent),radial-gradient(3px 3px at 130px 60px,#fff,transparent),radial-gradient(2px 2px at 190px 160px,#fff,transparent);background-size:220px 200px;opacity:.8;animation:snow1 14s linear infinite}
+body::after{background-image:radial-gradient(3px 3px at 40px 90px,#fff,transparent),radial-gradient(2px 2px at 110px 20px,#fff,transparent),radial-gradient(4px 4px at 170px 140px,#fff,transparent);background-size:300px 260px;opacity:.6;animation:snow2 24s linear infinite}
+@keyframes snow1{to{background-position:0 200px}}
+@keyframes snow2{to{background-position:0 260px}}
+@media (prefers-reduced-motion:reduce){body::before,body::after{animation:none!important}}
 </style>
 </head>
 <body>
