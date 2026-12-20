@@ -334,22 +334,18 @@ body{margin:0}
   function $(id){ return document.getElementById(id); }
   function read(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
   function write(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
-  var name = read("sadaqa-zafry-board-name") || "";
-  var id = read("sadaqa-zafry-board-id");
-  if(!id){ id = Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,12); write("sadaqa-zafry-board-id",id); }
+  var name = read("sadaqa-zafry-b2-name") || "";
+  var id = read("sadaqa-zafry-b2-id");
+  if(!id){ id = Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,12); write("sadaqa-zafry-b2-id",id); }
   // فتح لينك الربط من جهاز تاني: بناخد نفس الاسم والرقم
   var adopt = false;
   try{
     var hm = /^#me=([a-z0-9-]{5,40})$/.exec(location.hash);
-    if(hm){ id = hm[1]; write("sadaqa-zafry-board-id",id); name = ""; write("sadaqa-zafry-board-name",""); adopt = true; history.replaceState(null,"",location.pathname+location.search); }
+    if(hm){ id = hm[1]; write("sadaqa-zafry-b2-id",id); name = ""; write("sadaqa-zafry-b2-name",""); adopt = true; history.replaceState(null,"",location.pathname+location.search); }
   }catch(e){}
   // إجمالي الزائر: مش بيقل مع تصفير العدّاد
-  var life = read("sadaqa-zafry-life");
-  if(life===null){
-    life = 0;
-    try{ var c = JSON.parse(read("sadaqa-zafry-v2")).counts; for(var k in c) life += c[k]; }catch(e){}
-  }
-  life = Number(life) || 0; write("sadaqa-zafry-life",life);
+  var life = read("sadaqa-zafry-b2-life");
+  life = Number(life) || 0; write("sadaqa-zafry-b2-life",life);
   var pending = Number(read("sadaqa-zafry-unsent")) || 0;
   var data = {board:{}, total:0}, ready = false, es = null;
 
@@ -387,8 +383,8 @@ body{margin:0}
     else set(parts, m.data);
     // لو رقمك على السيرفر أعلى من اللي عند جهازك، بنكمّل منه (وإلا القواعد بترفض التحديث)
     var mine = data.board && data.board[id];
-    if(adopt && mine && mine.name){ adopt = false; name = String(mine.name); write("sadaqa-zafry-board-name",name); life = Math.max(life,Number(mine.total)||0); write("sadaqa-zafry-life",life); sent = ""; joined(); }
-    if(name && mine && Number(mine.total) > life){ life = Number(mine.total); write("sadaqa-zafry-life",life); }
+    if(adopt && mine && mine.name){ adopt = false; name = String(mine.name); write("sadaqa-zafry-b2-name",name); life = Math.max(life,Number(mine.total)||0); write("sadaqa-zafry-b2-life",life); sent = ""; joined(); }
+    if(name && mine && Number(mine.total) > life){ life = Number(mine.total); write("sadaqa-zafry-b2-life",life); }
     ready = true; paint(); push();
   }
   function open_(){
@@ -419,7 +415,7 @@ body{margin:0}
 
   function joined(){ $("leave").hidden = !name; $("link").hidden = !name; $("who").value = name; $("join").textContent = name ? "عدّل الاسم" : "اشترك"; }
   $("tap").addEventListener("click",function(){
-    life++; pending++; write("sadaqa-zafry-life",life); write("sadaqa-zafry-unsent",pending); paint(); push();
+    life++; pending++; write("sadaqa-zafry-b2-life",life); write("sadaqa-zafry-unsent",pending); paint(); push();
   });
   $("joinForm").addEventListener("submit",function(ev){
     ev.preventDefault();
@@ -433,7 +429,7 @@ body{margin:0}
         return;
       }
     }
-    name = v; write("sadaqa-zafry-board-name",v); sent = ""; joined(); paint(); push();
+    name = v; write("sadaqa-zafry-b2-name",v); sent = ""; joined(); paint(); push();
   });
   $("link").addEventListener("click",function(){
     var u = location.origin+location.pathname+"#me="+id, m = $("boardMsg");
@@ -447,7 +443,7 @@ body{margin:0}
     busy = true;
     fetch(DB+"/board/"+id+".json",{method:"DELETE"}).then(function(r){
       if(!r.ok) throw 0;
-      name = ""; write("sadaqa-zafry-board-name",""); sent = "";
+      name = ""; write("sadaqa-zafry-b2-name",""); sent = "";
       if(data.board) delete data.board[id];
       joined(); paint();
       $("boardMsg").textContent = "اتمسح اسمك من التصنيف.";
